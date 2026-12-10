@@ -1,0 +1,99 @@
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/fraunces";
+@import "@fontsource/noto-sans-tamil/400.css";
+@import "@fontsource/noto-sans-tamil/600.css";
+@import "@fontsource/noto-sans-sinhala/400.css";
+@import "@fontsource/noto-sans-sinhala/600.css";
+
+@theme {
+  --color-ocean-50: #ecf8fc;
+  --color-ocean-100: #d2eef7;
+  --color-ocean-200: #a6ddee;
+  --color-ocean-300: #6cc4e0;
+  --color-ocean-400: #2fa3c8;
+  --color-ocean-500: #087ea4;
+  --color-ocean-600: #076a8b;
+  --color-ocean-700: #08566f;
+  --color-ocean-800: #0a4459;
+  --color-ocean-900: #0b1f33;
+  --color-navy: #0b1f33;
+  --color-teal-brand: #14b8a6;
+  --color-sand-50: #fdf9f3;
+  --color-sand-100: #f9f1e5;
+  --color-sand-200: #f4e7d3;
+  --color-sand-300: #e9d2b0;
+  --color-coral: #f97362;
+  --color-sun: #fbbf4a;
+
+  --font-sans: "Inter Variable", "Noto Sans Tamil", "Noto Sans Sinhala", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Fraunces Variable", "Noto Sans Tamil", "Noto Sans Sinhala", ui-serif, Georgia, serif;
+
+  --radius-xl: 1rem;
+  --radius-2xl: 1.25rem;
+  --radius-3xl: 1.75rem;
+
+  --shadow-soft: 0 1px 2px rgb(11 31 51 / 0.04), 0 8px 24px -8px rgb(11 31 51 / 0.12);
+  --shadow-lift: 0 2px 4px rgb(11 31 51 / 0.05), 0 18px 40px -12px rgb(11 31 51 / 0.22);
+
+  --animate-fade-up: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-shimmer: shimmer 1.6s linear infinite;
+
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes shimmer {
+    from { background-position: -400px 0; }
+    to { background-position: 400px 0; }
+  }
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    scroll-behavior: smooth;
+  }
+  body {
+    @apply bg-sand-50 text-navy antialiased;
+    font-feature-settings: "cv11", "ss01";
+  }
+  /* Tamil & Sinhala scripts need extra line height to avoid clipped vowel signs. */
+  :lang(ta) body, :lang(si) body { line-height: 1.7; }
+  :lang(ta) h1, :lang(ta) h2, :lang(ta) h3, :lang(si) h1, :lang(si) h2, :lang(si) h3 {
+    font-family: var(--font-sans);
+    line-height: 1.35;
+    letter-spacing: 0;
+  }
+  ::selection { background: var(--color-teal-brand); color: white; }
+  :focus-visible { outline: 2px solid var(--color-ocean-500); outline-offset: 2px; }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+  }
+}
+
+@layer components {
+  .container-page { @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8; }
+  .font-display { font-family: var(--font-display); }
+  .text-balance { text-wrap: balance; }
+  .skeleton {
+    background: linear-gradient(90deg, rgb(11 31 51 / 0.06) 0%, rgb(11 31 51 / 0.12) 50%, rgb(11 31 51 / 0.06) 100%);
+    background-size: 800px 100%;
+    animation: var(--animate-shimmer);
+  }
+  .prose-chat p { @apply my-2; }
+  .prose-chat ul { @apply my-2 list-disc pl-5; }
+  .prose-chat ol { @apply my-2 list-decimal pl-5; }
+  .prose-chat li { @apply my-0.5; }
+  .prose-chat strong { @apply font-semibold text-navy; }
+  .prose-chat a { @apply font-medium text-ocean-600 underline underline-offset-2; }
+  .prose-chat h3, .prose-chat h4 { @apply mt-3 mb-1 font-semibold; }
+  .no-scrollbar::-webkit-scrollbar { display: none; }
+  .no-scrollbar { scrollbar-width: none; }
+}
+
+@media print {
+  .no-print { display: none !important; }
+  body { background: white; }
+  .print-break { break-inside: avoid; }
+}

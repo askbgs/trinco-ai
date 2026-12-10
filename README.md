@@ -1,0 +1,114 @@
+# Trinco AI Travel Guide
+
+**Explore Trincomalee. Discover Sri Lanka. Travel Smarter with AI.**
+
+An AI-powered, trilingual (English · தமிழ் · සිංහල) tourism and trip-planning platform, built first for the AI Horizon event in Trincomalee and designed to scale island-wide.
+
+## Features
+
+| Area | What works |
+|---|---|
+| Landing page | Hero with AI search, popular destinations, Explore Sri Lanka, AI experiences, curated itineraries, adventure/culture sections, "why AI", multilingual assistant preview, clearly-labelled **sample** testimonials, CTA, footer with language switcher and feedback |
+| Destinations `/destinations` | Search, category / region / interest filters, sort, list ↔ map toggle, "near me" distance sort, AI recommendations panel |
+| Destination page `/destinations/[slug]` | Hero, overview facts, gallery, about, things to do, best time, how to get there, culture, accessibility, tips, map, nearby attractions, ask-AI CTA, add-to-itinerary, favorite, directions |
+| AI assistant `/assistant` | Streaming Gemini chat, replies in the user's language (or a chosen one), suggested questions, saved conversation history for signed-in users, guest mode, stop button, itinerary-aware "travel companion" mode |
+| Trip planner `/plan-my-trip` | 4-step wizard (destination, duration, dates, group, travellers, budget, interests, style, transport, extras, notes, output language) → structured-JSON Gemini itinerary validated against the database → timeline with morning/afternoon/evening, add/remove stops, rename, regenerate, change preferences, save, share link, print / PDF, budget breakdown, stays, tips, alternatives, day route map, AI trip story |
+| Accounts | Email/password auth (bcrypt + signed httpOnly JWT cookie), guest mode, saved trips, favorites, preferred language |
+| Quiz `/quiz` | Curated multilingual quiz with best-score tracking |
+| Event mode `/event` | QR code to the app, demo shortcuts, sample itineraries, event feedback form, anonymous usage counters (DNT/GPC respected) |
+| Admin `/admin` | Metrics dashboard, destination CRUD (images, gallery, tags, translations, featured, verification status), categories, users & roles, feedback, AI usage / token / latency monitoring, itinerary analytics |
+
+### Data integrity rules
+- Seeded destinations are marked **Pending verification** (amber badge). An admin changes them to **Verified** after review. **Draft** entries are hidden from the public (Sampur is a draft until verified information is added).
+- No ticket prices, exact opening hours or seasonal availability are stated. The AI is instructed not to invent them, and budgets are labelled as estimates.
+- AI output is validated with Zod. Unknown destination slugs are downgraded to "External suggestion — verify". Coordinates and map links always come from the database, never from the model.
+- Tamil and Sinhala UI strings and destination translations are machine-assisted drafts. Each translation has a `reviewed` flag; please have native speakers review them before the event.
+- Destination images are illustrated placeholders. Add real photos you have rights to (with credit) in **Admin → Destinations → Images**.
+
+## Tech stack
+Next.js 16 (App Router, TypeScript) · Tailwind CSS 4 · shadcn-style components (Radix) · Lucide · PostgreSQL · Prisma 7 (driver adapter `@prisma/adapter-pg`) · Google Gemini (`@google/genai`) · Google Maps JS API (`@vis.gl/react-google-maps`) · Zod · jose + bcryptjs.
+
+## Project structure
+```
+app/            pages + /api route handlers (destinations, ai, itineraries, feedback, favorites, conversations, auth, admin, health)
+components/     ui, layout, home, destinations, assistant, itinerary, maps, admin, forms, quiz, event
+lib/            ai (gemini, prompts, itinerary, rate-limit), auth, db, i18n, maps, validation, destinations, admin-stats
+messages/       en.json · ta.json · si.json
+prisma/         schema.prisma · migrations/ · seed.ts
+types/          destination.ts · itinerary.ts · ai.ts
+proxy.ts        route guard (Next 16 "proxy", formerly middleware)
+```
+
+## Local development
+Requirements: Node 20.19+ (22 recommended) and PostgreSQL 14+.
+
+```bash
+cp .env.example .env          # fill in DATABASE_URL, AUTH_SECRET, ADMIN_EMAIL/ADMIN_PASSWORD, GEMINI_API_KEY
+npm install                   # runs prisma generate
+npx prisma migrate deploy     # create tables
+npx prisma db seed            # categories, 21 destinations, ta/si translations, admin user
+npm run dev                   # http://localhost:3000
+```
+
+Useful scripts: `npm run typecheck`, `npm run lint`, `npm run build`, `npm run db:studio`.
+
+## Database migrations
+- Change `prisma/schema.prisma`, then run `npx prisma migrate dev --name <change>` locally. This creates a new folder in `prisma/migrations/`. Commit it.
+- Production runs `prisma migrate deploy` automatically before each Railway deploy (`npm run predeploy`).
+- The seed is idempotent. It creates missing rows only and never overwrites admin edits to destinations.
+
+## Environment variables
+See `.env.example`. Key ones:
+
+| Variable | Required | Notes |
+|---|---|---|
+| `DATABASE_URL` | ✅ | PostgreSQL connection string |
+| `AUTH_SECRET` | ✅ | 32+ random characters (`openssl rand -base64 48`) |
+| `GEMINI_API_KEY` | for AI | Server-only. Without it, AI features show a friendly "not configured" message and everything else works |
+| `GEMINI_MODEL` | optional | Defaults to `gemini-3.8-flash` |
+| `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | optional | Browser key restricted by HTTP referrer. Enable **Maps JavaScript API** and **Directions API**. Without it, maps fall back to coordinate cards and Google Maps links |
+| `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID` | optional | Map ID for Advanced Markers (defaults to `DEMO_MAP_ID`) |
+| `GOOGLE_MAPS_API_KEY` | optional | Reserved for server-side Places/Directions calls |
+| `NEXT_PUBLIC_APP_URL` / `AUTH_URL` | ✅ in prod | Public URL. Used for the event QR code, metadata and share links |
+| `ADMIN_EMAIL` / `ADMIN_PASSWORD` | first deploy | Creates the first admin during seeding |
+| `AI_GUEST_DAILY_LIMIT`, `AI_USER_DAILY_LIMIT`, `AI_RATE_LIMIT_PER_MINUTE`, `AI_TIMEOUT_MS` | optional | Cost controls |
+| `NEXT_PUBLIC_HERO_IMAGE_URL`, `NEXT_PUBLIC_CONTACT_EMAIL` | optional | Branding |
+| `GEMINI_BASE_URL` | optional | Points the SDK at a gateway or mock server (testing) |
+
+## Deploying to Railway
+1. Push this folder to a GitHub repo.
+2. In Railway, create a project → **Deploy from GitHub repo**. Then add a **PostgreSQL** service.
+3. In the web service **Variables**, set:
+   - `DATABASE_URL` = `${{Postgres.DATABASE_URL}}`
+   - `AUTH_SECRET`, `GEMINI_API_KEY`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`
+   - `NEXT_PUBLIC_APP_URL` and `AUTH_URL` = your Railway domain (for example `https://trinco-ai.up.railway.app`)
+   - optionally `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY`
+4. `railway.json` already configures the following:
+   - build: `npm run build` (prisma generate + next build)
+   - pre-deploy: `npm run predeploy` (migrate deploy + seed)
+   - start: `npm run start` (binds to `$PORT`)
+   - health check: `/api/health`
+5. Generate a domain under **Settings → Networking**, then redeploy so the `NEXT_PUBLIC_*` values are built in.
+6. Sign in with the admin account, then open `/admin`.
+
+> `NEXT_PUBLIC_*` variables are embedded at build time. Redeploy after changing them.
+
+## Security notes
+- Gemini and the database are only reached from the server. No keys are sent to the browser except the referrer-restricted Maps browser key.
+- Admin pages and APIs are protected twice. The proxy checks the JWT role, and each handler re-loads the user from the database (`requireAdmin`). Role changes take effect immediately.
+- AI endpoints have Zod validation, a 2,000-character prompt cap, a per-client burst limit and daily quotas stored in the database (`AiUsageLog`), a request timeout, and token/latency logging. Raw IPs are never stored; guests are identified by a salted hash.
+- The system prompt forbids revealing instructions or keys, and treats user and itinerary content as data.
+- Login is timing-safe against user enumeration and rate-limited. Cookies are `httpOnly`, `sameSite=lax`, and `secure` in production.
+
+## Troubleshooting
+| Problem | Fix |
+|---|---|
+| `AUTH_SECRET must be set…` | Set a 32+ character `AUTH_SECRET` |
+| `/api/health` shows `database: error` | Check `DATABASE_URL`. On Railway, use the variable reference to the Postgres service |
+| AI says "not configured" | Set `GEMINI_API_KEY` and redeploy |
+| AI returns 502 "invalid itinerary" | The model returned malformed JSON twice. Retry, or set `GEMINI_MODEL` to another current Flash model |
+| Map shows "API key not configured" | Set `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` (and Map ID), enable the APIs, add your domain to the key's referrers, then redeploy |
+| Route lines don't draw | Enable **Directions API** for the key. The "Show route" Google Maps link always works |
+| 429 errors | Daily or per-minute AI limits were reached. Adjust the `AI_*` limits |
+| Tamil/Sinhala characters look clipped | Fonts are bundled (Noto Sans Tamil/Sinhala). Hard-refresh to clear cached CSS |
+| `prisma migrate` can't download engines | The machine needs internet access to `binaries.prisma.sh` (Railway has it) |

@@ -1,0 +1,1 @@
+export const MAX_PROMPT_CHARS_DEFAULT = 2000;

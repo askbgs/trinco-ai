@@ -1,0 +1,225 @@
+// Trinco AI Travel Guide — PostgreSQL schema (Prisma 7)
+
+generator client {
+  provider = "prisma-client"
+  output   = "../lib/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum Language {
+  en
+  ta
+  si
+}
+
+enum VerificationStatus {
+  VERIFIED
+  PENDING_VERIFICATION
+  DRAFT
+}
+
+enum MessageRole {
+  user
+  assistant
+}
+
+enum AiFeature {
+  CHAT
+  ITINERARY
+  RECOMMENDATIONS
+  TRIP_STORY
+}
+
+model User {
+  id                String         @id @default(cuid())
+  name              String
+  email             String         @unique
+  passwordHash      String?
+  role              Role           @default(USER)
+  preferredLanguage Language       @default(en)
+  createdAt         DateTime       @default(now())
+  updatedAt         DateTime       @updatedAt
+  itineraries       Itinerary[]
+  conversations     Conversation[]
+  feedback          Feedback[]
+  favorites         Favorite[]
+  aiUsage           AiUsageLog[]
+}
+
+model Category {
+  id           String        @id @default(cuid())
+  name         String        @unique
+  slug         String        @unique
+  description  String?
+  nameTa       String?
+  nameSi       String?
+  icon         String?
+  sortOrder    Int           @default(0)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  destinations Destination[]
+}
+
+model Destination {
+  id                     String                   @id @default(cuid())
+  name                   String
+  slug                   String                   @unique
+  description            String
+  fullDescription        String
+  categoryId             String
+  category               Category                 @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  region                 String                   @default("Trincomalee")
+  address                String?
+  latitude               Float
+  longitude              Float
+  imageUrl               String?
+  imageCredit            String?
+  gallery                String[]                 @default([])
+  tags                   String[]                 @default([])
+  thingsToDo             String[]                 @default([])
+  estimatedVisitDuration String?
+  visitMinutes           Int?
+  bestSeason             String?
+  accessibilityInfo      String?
+  familyFriendly         Boolean                  @default(true)
+  culturalInformation    String?
+  travelTips             String?
+  howToGetThere          String?
+  mapsUrl                String?
+  featured               Boolean                  @default(false)
+  popularity             Int                      @default(0)
+  verificationStatus     VerificationStatus       @default(PENDING_VERIFICATION)
+  createdAt              DateTime                 @default(now())
+  updatedAt              DateTime                 @updatedAt
+  translations           DestinationTranslation[]
+  favorites              Favorite[]
+
+  @@index([categoryId])
+  @@index([featured])
+  @@index([region])
+  @@index([verificationStatus])
+  @@index([popularity])
+}
+
+model DestinationTranslation {
+  id                       String      @id @default(cuid())
+  destinationId            String
+  destination              Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+  language                 Language
+  localizedName            String
+  localizedDescription     String
+  localizedFullDescription String?
+  localizedTravelTips      String?
+  reviewed                 Boolean     @default(false)
+  createdAt                DateTime    @default(now())
+  updatedAt                DateTime    @updatedAt
+
+  @@unique([destinationId, language])
+}
+
+model Itinerary {
+  id            String    @id @default(cuid())
+  userId        String
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title         String
+  destination   String
+  startDate     DateTime?
+  endDate       DateTime?
+  duration      String
+  budget        String
+  preferences   Json
+  itineraryData Json
+  language      Language  @default(en)
+  shareToken    String?   @unique
+  isPublic      Boolean   @default(false)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([userId, createdAt])
+}
+
+model Conversation {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title     String
+  language  Language  @default(en)
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  messages  Message[]
+
+  @@index([userId, updatedAt])
+}
+
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           MessageRole
+  content        String
+  createdAt      DateTime     @default(now())
+
+  @@index([conversationId, createdAt])
+}
+
+model Feedback {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  rating    Int
+  comment   String?
+  source    String   @default("app")
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
+
+model Favorite {
+  id            String      @id @default(cuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  destinationId String
+  destination   Destination @relation(fields: [destinationId], references: [id], onDelete: Cascade)
+  createdAt     DateTime    @default(now())
+
+  @@unique([userId, destinationId])
+}
+
+/// One row per AI request — powers admin monitoring and guest quotas.
+model AiUsageLog {
+  id           String    @id @default(cuid())
+  userId       String?
+  user         User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  clientKey    String
+  feature      AiFeature
+  model        String
+  inputTokens  Int       @default(0)
+  outputTokens Int       @default(0)
+  success      Boolean   @default(true)
+  errorCode    String?
+  latencyMs    Int       @default(0)
+  meta         Json?
+  createdAt    DateTime  @default(now())
+
+  @@index([feature, createdAt])
+  @@index([clientKey, createdAt])
+}
+
+/// Anonymous, privacy-preserving usage events (AI Horizon event mode).
+model AnalyticsEvent {
+  id        String   @id @default(cuid())
+  type      String
+  path      String?
+  sessionId String?
+  createdAt DateTime @default(now())
+
+  @@index([type, createdAt])
+}
