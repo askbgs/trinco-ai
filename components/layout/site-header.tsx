@@ -51,6 +51,8 @@ export function SiteHeader({ user }: { user: HeaderUser }) {
     router.refresh();
   }
 
+  if (pathname === "/login" || pathname === "/register") return null; // auth pages have their own top bar
+
   const isActive = (href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
   return (

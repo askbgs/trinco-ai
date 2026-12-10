@@ -38,10 +38,20 @@
 
   --animate-fade-up: fade-up 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-shimmer: shimmer 1.6s linear infinite;
+  --animate-ken-burns: ken-burns 7s ease-out both;
+  --animate-progress: progress linear both;
 
   @keyframes fade-up {
     from { opacity: 0; transform: translateY(12px); }
     to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes ken-burns {
+    from { transform: scale(1.0); }
+    to { transform: scale(1.08); }
+  }
+  @keyframes progress {
+    from { width: 0%; }
+    to { width: 100%; }
   }
   @keyframes shimmer {
     from { background-position: -400px 0; }
@@ -65,6 +75,8 @@
     line-height: 1.35;
     letter-spacing: 0;
   }
+  /* Letter-spacing breaks apart Tamil / Sinhala conjuncts and vowel signs. */
+  :lang(ta) [class*="tracking-"], :lang(si) [class*="tracking-"] { letter-spacing: normal !important; }
   ::selection { background: var(--color-teal-brand); color: white; }
   :focus-visible { outline: 2px solid var(--color-ocean-500); outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) {

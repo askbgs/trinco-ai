@@ -6,6 +6,7 @@ import { I18nProvider } from "@/lib/i18n/client";
 import { getCurrentUser } from "@/lib/auth/session";
 import { SiteHeader } from "@/components/layout/site-header";
 import { SiteFooter } from "@/components/layout/site-footer";
+import { ChromeGate } from "@/components/layout/chrome-gate";
 import { appUrl } from "@/lib/utils";
 import { logger } from "@/lib/logger";
 
@@ -44,7 +45,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           </a>
           <SiteHeader user={user ? { name: user.name, role: user.role } : null} />
           <main id="main">{children}</main>
-          <SiteFooter />
+          <ChromeGate>
+            <SiteFooter />
+          </ChromeGate>
           <Toaster position="top-center" richColors closeButton />
         </I18nProvider>
       </body>

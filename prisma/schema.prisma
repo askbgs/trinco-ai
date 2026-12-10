@@ -43,6 +43,7 @@ model User {
   name              String
   email             String         @unique
   passwordHash      String?
+  image             String?
   role              Role           @default(USER)
   preferredLanguage Language       @default(en)
   createdAt         DateTime       @default(now())
@@ -52,6 +53,27 @@ model User {
   feedback          Feedback[]
   favorites         Favorite[]
   aiUsage           AiUsageLog[]
+  oauthAccounts     OAuthAccount[]
+}
+
+enum OAuthProvider {
+  GOOGLE
+  FACEBOOK
+}
+
+/// A Google / Facebook identity linked to a user (one user can have several).
+model OAuthAccount {
+  id                String        @id @default(cuid())
+  provider          OAuthProvider
+  providerAccountId String
+  userId            String
+  user              User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  email             String?
+  createdAt         DateTime      @default(now())
+  lastLoginAt       DateTime      @default(now())
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
 }
 
 model Category {

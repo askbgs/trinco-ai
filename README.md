@@ -13,7 +13,7 @@ An AI-powered, trilingual (English · தமிழ் · සිංහල) touris
 | Destination page `/destinations/[slug]` | Hero, overview facts, gallery, about, things to do, best time, how to get there, culture, accessibility, tips, map, nearby attractions, ask-AI CTA, add-to-itinerary, favorite, directions |
 | AI assistant `/assistant` | Streaming Gemini chat, replies in the user's language (or a chosen one), suggested questions, saved conversation history for signed-in users, guest mode, stop button, itinerary-aware "travel companion" mode |
 | Trip planner `/plan-my-trip` | 4-step wizard (destination, duration, dates, group, travellers, budget, interests, style, transport, extras, notes, output language) → structured-JSON Gemini itinerary validated against the database → timeline with morning/afternoon/evening, add/remove stops, rename, regenerate, change preferences, save, share link, print / PDF, budget breakdown, stays, tips, alternatives, day route map, AI trip story |
-| Accounts | Email/password auth (bcrypt + signed httpOnly JWT cookie), guest mode, saved trips, favorites, preferred language |
+| Accounts | Modern split-screen sign-in with photo carousel; **Continue with Google / Facebook** (OAuth 2.0, PKCE for Google) plus email/password (bcrypt + signed httpOnly JWT cookie), guest mode, saved trips, favorites, preferred language |
 | Quiz `/quiz` | Curated multilingual quiz with best-score tracking |
 | Event mode `/event` | QR code to the app, demo shortcuts, sample itineraries, event feedback form, anonymous usage counters (DNT/GPC respected) |
 | AI model settings `/admin/ai-settings` | Switch the AI provider (Google Gemini, OpenAI, OpenRouter, or any OpenAI-compatible API such as Groq, DeepSeek or Ollama). Picking a provider loads its live model list (with context size, price and JSON support where available). Search the list or type a model ID, test chat and structured-JSON output, then save. All AI features switch within 30 seconds |
@@ -57,6 +57,29 @@ Useful scripts: `npm run typecheck`, `npm run lint`, `npm run build`, `npm run d
 - Change `prisma/schema.prisma`, then run `npx prisma migrate dev --name <change>` locally. This creates a new folder in `prisma/migrations/`. Commit it.
 - Production runs `prisma migrate deploy` automatically before each Railway deploy (`npm run predeploy`).
 - The seed is idempotent. It creates missing rows only and never overwrites admin edits to destinations.
+
+## Google & Facebook sign-in
+The buttons appear on /login and /register only when their keys are set. In development, unconfigured buttons show greyed out.
+
+**Google**
+1. Go to Google Cloud Console → **APIs & Services → OAuth consent screen**. Choose External, add your app name, logo, support email and authorised domain, then publish.
+2. Go to **Credentials → Create credentials → OAuth client ID → Web application**.
+   - Authorised JavaScript origin: `https://your-domain`
+   - Authorised redirect URI: `https://your-domain/api/auth/oauth/google/callback`
+3. Set `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`.
+
+**Facebook**
+1. Go to developers.facebook.com → **Create app** (type: Consumer / "Authenticate and request data from users") → add **Facebook Login**.
+2. Under **Facebook Login → Settings**, set Valid OAuth Redirect URI to `https://your-domain/api/auth/oauth/facebook/callback`.
+3. Under **App settings → Basic**, add a Privacy Policy URL and a User data deletion URL, then switch the app to **Live**.
+4. Set `FACEBOOK_CLIENT_ID` (App ID) and `FACEBOOK_CLIENT_SECRET` (App Secret).
+
+How accounts are matched:
+- A returning Google or Facebook identity signs into the same account.
+- A first-time social login whose **verified** email matches an existing account is linked to that account.
+- Anyone else gets a new account (no password needed).
+- Facebook accounts that don't share an email are asked to allow email access or sign up with email.
+- `AUTH_URL` must be your public URL, because the redirect URIs are built from it.
 
 ## Photo uploads (PinPicX)
 Set `PINPICX_API_KEY` (and optionally `PINPICX_ALBUM_ID`) on the server. Then **Admin → Destinations → Edit → Images** has drag-and-drop upload for the hero image and the gallery (several at once).
@@ -131,6 +154,8 @@ See `.env.example`. Key ones:
 | "The selected AI model is unavailable" | The model was retired or renamed. Pick another model in Admin → AI model settings |
 | AI returns 502 "invalid itinerary" | The model returned malformed JSON twice. Retry, or set `GEMINI_MODEL` to another current Flash model |
 | Map shows "API key not configured" | Set `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` (and Map ID), enable the APIs, add your domain to the key's referrers, then redeploy |
+| Google/Facebook: "redirect_uri_mismatch" / "URL blocked" | The redirect URI in the provider console must exactly match `{AUTH_URL}/api/auth/oauth/<provider>/callback` (https, no trailing slash) |
+| Social buttons don't appear | Set the provider's client ID and secret and redeploy |
 | Photo upload says "isn't configured" | Set `PINPICX_API_KEY` on the web service and redeploy |
 | "PinPicX hourly upload limit reached" | Wait for the hourly window to pass or upgrade the PinPicX plan |
 | Route lines don't draw | Enable **Directions API** for the key. The "Show route" Google Maps link always works |

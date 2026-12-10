@@ -396,7 +396,50 @@
     "preferencesSaved": "Preferences saved",
     "role": "Role",
     "memberSince": "Member since",
-    "stats": "Your activity"
+    "stats": "Your activity",
+    "continueGoogle": "Continue with Google",
+    "continueFacebook": "Continue with Facebook",
+    "orEmail": "or use your email",
+    "showPassword": "Show password",
+    "hidePassword": "Hide password",
+    "socialNotConfigured": "not set up yet",
+    "brandLine": "Your AI travel companion for Trincomalee and Sri Lanka",
+    "perks": [
+      "Save AI trip plans",
+      "Keep chat history",
+      "Favorite places in 3 languages"
+    ],
+    "oauthErrors": {
+      "cancelled": "Sign-in was cancelled.",
+      "state": "Your sign-in session expired. Please try again.",
+      "exchange": "We couldn't complete sign-in with that provider. Please try again.",
+      "profile": "We couldn't read your profile from that provider. Please try again.",
+      "no_email": "Your account didn't share an email address. Allow email access, or sign up with email instead.",
+      "unverified": "Please verify your email address with that provider first.",
+      "disabled": "That sign-in option isn't available right now."
+    },
+    "slides": [
+      {
+        "title": "Swim with coral reefs",
+        "place": "Snorkelling adventures"
+      },
+      {
+        "title": "Walk through history",
+        "place": "Fort Frederick gateway, Trincomalee"
+      },
+      {
+        "title": "Temples by the sea",
+        "place": "Trincomalee coastline"
+      },
+      {
+        "title": "Protected marine parks",
+        "place": "Pigeon Island National Park"
+      },
+      {
+        "title": "Views you won't forget",
+        "place": "From Swami Rock"
+      }
+    ]
   },
   "quiz": {
     "title": "Trincomalee Travel Quiz",
