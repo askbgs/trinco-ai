@@ -94,7 +94,7 @@ See `.env.example`. Key ones:
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | first deploy | Creates the first admin during seeding |
 | `AI_GUEST_DAILY_LIMIT`, `AI_USER_DAILY_LIMIT`, `AI_RATE_LIMIT_PER_MINUTE`, `AI_TIMEOUT_MS` | optional | Cost controls |
 | `PINPICX_API_KEY` / `PINPICX_ALBUM_ID` | optional | Enables photo upload in the admin (PinPicX). Without it, image URLs can still be pasted |
-| `NEXT_PUBLIC_HERO_IMAGE_URL`, `NEXT_PUBLIC_CONTACT_EMAIL` | optional | Branding |
+| `NEXT_PUBLIC_HERO_IMAGE_URL`, `NEXT_PUBLIC_CONTACT_EMAIL` | optional | Branding. The landing hero defaults to the bundled `public/images/hero-trincomalee.(webp\|jpg)`; set the URL to override it |
 | `GEMINI_BASE_URL` | optional | Points the SDK at a gateway or mock server (testing) |
 
 ## Deploying to Railway

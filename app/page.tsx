@@ -5,7 +5,6 @@ import { getCurrentUser } from "@/lib/auth/session";
 import { listDestinations } from "@/lib/destinations";
 import { getFavoriteIds } from "@/lib/favorites";
 import { SAMPLE_TRIPS } from "@/lib/samples";
-import { HeroScene } from "@/components/home/hero-scene";
 import { HeroSearch } from "@/components/home/hero-search";
 import { DestinationCard, SectionHeading } from "@/components/destinations/destination-card";
 import { Button } from "@/components/ui/button";
@@ -41,8 +40,21 @@ export default async function HomePage() {
     <>
       {/* 1. Hero */}
       <section className="relative isolate flex min-h-[92vh] items-center overflow-hidden pt-16">
-        {heroImage ? <img src={heroImage} alt="" className="absolute inset-0 h-full w-full object-cover" /> : <HeroScene />}
+        {heroImage ? (
+          <img src={heroImage} alt="" className="absolute inset-0 h-full w-full object-cover object-right" fetchPriority="high" />
+        ) : (
+          <picture>
+            <source srcSet="/images/hero-trincomalee.webp" type="image/webp" />
+            <img
+              src="/images/hero-trincomalee.jpg"
+              alt="Aerial view of the Trincomalee coastline: turquoise bay, coral reef, golden beach and palm-covered headland"
+              className="absolute inset-0 h-full w-full object-cover object-right"
+              fetchPriority="high"
+            />
+          </picture>
+        )}
         <div className="absolute inset-0 bg-gradient-to-r from-navy/80 via-navy/45 to-transparent" />
+        <div className="absolute inset-0 bg-navy/35 lg:hidden" />
         <div className="absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-sand-50 to-transparent" />
         <div className="container-page relative z-10 py-20">
           <Badge variant="glass" className="mb-6 animate-fade-up">
