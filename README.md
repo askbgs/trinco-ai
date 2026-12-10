@@ -17,14 +17,14 @@ An AI-powered, trilingual (English · தமிழ் · සිංහල) touris
 | Quiz `/quiz` | Curated multilingual quiz with best-score tracking |
 | Event mode `/event` | QR code to the app, demo shortcuts, sample itineraries, event feedback form, anonymous usage counters (DNT/GPC respected) |
 | AI model settings `/admin/ai-settings` | Switch the AI provider (Google Gemini, OpenAI, OpenRouter, or any OpenAI-compatible API such as Groq, DeepSeek or Ollama). Picking a provider loads its live model list (with context size, price and JSON support where available). Search the list or type a model ID, test chat and structured-JSON output, then save. All AI features switch within 30 seconds |
-| Admin `/admin` | Metrics dashboard, destination CRUD (images, gallery, tags, translations, featured, verification status), categories, users & roles, feedback, AI usage / token / latency monitoring, itinerary analytics |
+| Admin `/admin` | Metrics dashboard, destination CRUD (drag-and-drop hero and gallery photo upload to PinPicX, or paste URLs; gallery, tags, translations, featured, verification status), categories, users & roles, feedback, AI usage / token / latency monitoring, itinerary analytics |
 
 ### Data integrity rules
 - Seeded destinations are marked **Pending verification** (amber badge). An admin changes them to **Verified** after review. **Draft** entries are hidden from the public (Sampur is a draft until verified information is added).
 - No ticket prices, exact opening hours or seasonal availability are stated. The AI is instructed not to invent them, and budgets are labelled as estimates.
 - AI output is validated with Zod. Unknown destination slugs are downgraded to "External suggestion — verify". Coordinates and map links always come from the database, never from the model.
 - Tamil and Sinhala UI strings and destination translations are machine-assisted drafts. Each translation has a `reviewed` flag; please have native speakers review them before the event.
-- Destination images are illustrated placeholders. Add real photos you have rights to (with credit) in **Admin → Destinations → Images**.
+- Destination images are illustrated placeholders until you upload real photos (that you have rights to, with credit) in **Admin → Destinations → Images**.
 
 ## Tech stack
 Next.js 16 (App Router, TypeScript) · Tailwind CSS 4 · shadcn-style components (Radix) · Lucide · PostgreSQL · Prisma 7 (driver adapter `@prisma/adapter-pg`) · Google Gemini (`@google/genai`) · Google Maps JS API (`@vis.gl/react-google-maps`) · Zod · jose + bcryptjs.
@@ -58,6 +58,14 @@ Useful scripts: `npm run typecheck`, `npm run lint`, `npm run build`, `npm run d
 - Production runs `prisma migrate deploy` automatically before each Railway deploy (`npm run predeploy`).
 - The seed is idempotent. It creates missing rows only and never overwrites admin edits to destinations.
 
+## Photo uploads (PinPicX)
+Set `PINPICX_API_KEY` (and optionally `PINPICX_ALBUM_ID`) on the server. Then **Admin → Destinations → Edit → Images** has drag-and-drop upload for the hero image and the gallery (several at once).
+
+- Photos larger than ~600 KB are resized in the browser to a maximum of 2000 px (JPEG) before upload. GIFs are uploaded unchanged.
+- The server checks the admin's session, verifies the file is really an image (by its bytes, not its name), and uploads it to PinPicX `POST /v1/upload` with the key in the `X-API-Key` header. Slow uploads (HTTP 202) are polled automatically. The PinPicX direct link (`data.url`) is saved on the destination.
+- The key is never sent to the browser. Without a key, the uploader shows a notice and pasting URLs still works.
+- PinPicX limits uploads per account per hour (Free plan: 10/hour). If you hit the limit, the admin sees "PinPicX hourly upload limit reached".
+
 ## Switching AI provider / model
 1. Sign in as admin → **Admin → AI model settings**.
 2. Pick a provider. Its models load automatically if a key is available. Otherwise paste an API key and click **Load models**. OpenRouter lists models without a key.
@@ -85,6 +93,7 @@ See `.env.example`. Key ones:
 | `NEXT_PUBLIC_APP_URL` / `AUTH_URL` | ✅ in prod | Public URL. Used for the event QR code, metadata and share links |
 | `ADMIN_EMAIL` / `ADMIN_PASSWORD` | first deploy | Creates the first admin during seeding |
 | `AI_GUEST_DAILY_LIMIT`, `AI_USER_DAILY_LIMIT`, `AI_RATE_LIMIT_PER_MINUTE`, `AI_TIMEOUT_MS` | optional | Cost controls |
+| `PINPICX_API_KEY` / `PINPICX_ALBUM_ID` | optional | Enables photo upload in the admin (PinPicX). Without it, image URLs can still be pasted |
 | `NEXT_PUBLIC_HERO_IMAGE_URL`, `NEXT_PUBLIC_CONTACT_EMAIL` | optional | Branding |
 | `GEMINI_BASE_URL` | optional | Points the SDK at a gateway or mock server (testing) |
 
@@ -122,6 +131,8 @@ See `.env.example`. Key ones:
 | "The selected AI model is unavailable" | The model was retired or renamed. Pick another model in Admin → AI model settings |
 | AI returns 502 "invalid itinerary" | The model returned malformed JSON twice. Retry, or set `GEMINI_MODEL` to another current Flash model |
 | Map shows "API key not configured" | Set `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` (and Map ID), enable the APIs, add your domain to the key's referrers, then redeploy |
+| Photo upload says "isn't configured" | Set `PINPICX_API_KEY` on the web service and redeploy |
+| "PinPicX hourly upload limit reached" | Wait for the hourly window to pass or upgrade the PinPicX plan |
 | Route lines don't draw | Enable **Directions API** for the key. The "Show route" Google Maps link always works |
 | 429 errors | Daily or per-minute AI limits were reached. Adjust the `AI_*` limits |
 | Tamil/Sinhala characters look clipped | Fonts are bundled (Noto Sans Tamil/Sinhala). Hard-refresh to clear cached CSS |

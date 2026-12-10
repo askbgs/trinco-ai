@@ -9,6 +9,7 @@ import { slugify } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { FieldError, Input, Label, Select, Textarea } from "@/components/ui/input";
 import { DestinationImage } from "@/components/destinations/destination-image";
+import { ImageUploader } from "./image-uploader";
 
 type Translation = { language: "ta" | "si"; localizedName: string; localizedDescription: string; localizedFullDescription: string; localizedTravelTips: string; reviewed: boolean };
 export type DestinationFormValues = {
@@ -113,10 +114,22 @@ export function DestinationForm({ categories, initial }: { categories: { id: str
       </Section>
 
       <Section title="Images">
-        <div className="grid gap-4 md:grid-cols-[200px_1fr]">
-          <DestinationImage src={v.imageUrl || null} alt="Preview" seed={v.slug || "preview"} className="aspect-[4/3] w-full rounded-xl" />
+        <div className="grid gap-4 md:grid-cols-[240px_1fr]">
+          <div>
+            <DestinationImage src={v.imageUrl || null} alt="Hero preview" seed={v.slug || "preview"} className="aspect-[4/3] w-full rounded-xl" />
+            {v.imageUrl && (
+              <Button size="sm" variant="ghost" className="mt-2 text-red-600" onClick={() => set("imageUrl", "")}><Trash2 /> Remove hero image</Button>
+            )}
+          </div>
           <div className="space-y-4">
-            {field("imageUrl", "Hero image URL (https)", { type: "url", placeholder: "https://…" })}
+            <div>
+              <Label>Hero image</Label>
+              <ImageUploader compact label={v.imageUrl ? "Replace hero image — drop or click" : "Upload hero image — drop or click to browse"} onUploaded={([url]) => set("imageUrl", url)} />
+            </div>
+            <details className="rounded-xl bg-sand-50 p-3 text-sm ring-1 ring-navy/5" open={Boolean(errors.imageUrl)}>
+              <summary className="cursor-pointer font-medium text-navy/70">…or paste an image URL</summary>
+              <div className="mt-3">{field("imageUrl", "Hero image URL (https)", { type: "url", placeholder: "https://…" })}</div>
+            </details>
             {field("imageCredit", "Image credit / licence (e.g. photographer, CC BY-SA 4.0)")}
           </div>
         </div>
@@ -130,12 +143,16 @@ export function DestinationForm({ categories, initial }: { categories: { id: str
               </div>
             ))}
           </div>
-          <div className="mt-3 flex gap-2">
+          <div className="mt-3">
+            <ImageUploader multiple label="Upload gallery images — drop or click to browse (several at once)" onUploaded={(urls) => setV((p) => ({ ...p, gallery: [...p.gallery, ...urls].slice(0, 12) }))} />
+          </div>
+          <p className="mt-3 text-xs font-medium text-navy/60">…or add by URL</p>
+          <div className="mt-1 flex gap-2">
             <Input type="url" value={newImg} onChange={(e) => setNewImg(e.target.value)} placeholder="https://… (add gallery image URL)" aria-label="Gallery image URL" />
             <Button variant="secondary" onClick={() => { if (/^https:\/\//.test(newImg)) { set("gallery", [...v.gallery, newImg]); setNewImg(""); } else toast.error("Use an https:// image URL"); }}><ImagePlus /> Add</Button>
           </div>
           <FieldError>{errors.gallery}</FieldError>
-          <p className="mt-2 text-xs text-navy/50">Host photos on your own storage or image service and paste the URL. Only use images you have rights to, and record the credit.</p>
+          <p className="mt-2 text-xs text-navy/50">Up to 12 gallery images. Only upload photos you have the rights to use, and record the credit above.</p>
         </div>
       </Section>
 
