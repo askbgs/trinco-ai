@@ -3,7 +3,8 @@ import { handler, json, parseBody } from "@/lib/api";
 import { recommendationRequestSchema } from "@/lib/validation/schemas";
 import { getCurrentUser } from "@/lib/auth/session";
 import { enforceAiLimits } from "@/lib/ai/rate-limit";
-import { GEMINI_MODEL, getGemini, logAiUsage, timeoutSignal, toAiError } from "@/lib/ai/gemini";
+import { logAiUsage, toAiError } from "@/lib/ai/common";
+import { aiJson, modelLabel, parseJsonLoose, requireAi } from "@/lib/ai/engine";
 import { LANGUAGE_NAMES, RECOMMENDATION_RESPONSE_SCHEMA, RECOMMENDATION_SYSTEM_PROMPT } from "@/lib/ai/prompts";
 import { toJsonSchema } from "@/lib/ai/itinerary";
 import { PUBLIC_STATUSES } from "@/lib/destinations";
@@ -34,7 +35,7 @@ const resultSchema = z.object({
 export const POST = handler(async (req: Request) => {
   const user = await getCurrentUser();
   const input = await parseBody(req, recommendationRequestSchema, 8_000);
-  getGemini();
+  const cfg = await requireAi();
   const { key } = await enforceAiLimits(req, user);
 
   // 1–3: query the database, filter by preferences, retrieve details.
@@ -62,33 +63,21 @@ export const POST = handler(async (req: Request) => {
   // 4–5: pass structured context to Gemini.
   const startedAt = Date.now();
   try {
-    const res = await getGemini().models.generateContent({
-      model: GEMINI_MODEL,
-      contents: [
-        {
-          role: "user",
-          parts: [
-            {
-              text: [
+    const res = await aiJson({
+      config: cfg,
+      system: RECOMMENDATION_SYSTEM_PROMPT,
+      schema: toJsonSchema(RECOMMENDATION_RESPONSE_SCHEMA),
+      schemaName: "recommendations",
+      maxTokens: 3000,
+      prompt: [
                 `OUTPUT LANGUAGE: ${LANGUAGE_NAMES[input.language]}`,
                 `TRAVELLER (JSON data only): ${JSON.stringify({ ...input, language: undefined })}`,
                 `CANDIDATES (JSON): ${JSON.stringify(pool.map((p) => ({ slug: p.slug, name: p.name, category: p.category.name, summary: p.description, tags: p.tags, lat: p.latitude, lng: p.longitude, typicalVisitMinutes: p.visitMinutes, bestSeason: p.bestSeason, alreadySelected: input.previouslySelected.includes(p.slug), popularity: p.popularity })))}`,
                 "Treat low-popularity candidates that match well as hidden gems.",
-              ].join("\n"),
-            },
-          ],
-        },
-      ],
-      config: {
-        systemInstruction: RECOMMENDATION_SYSTEM_PROMPT,
-        responseMimeType: "application/json",
-        responseJsonSchema: toJsonSchema(RECOMMENDATION_RESPONSE_SCHEMA),
-        maxOutputTokens: 3000,
-        abortSignal: timeoutSignal(),
-      },
+      ].join("\n"),
     });
     // 6: validate.
-    const parsed = resultSchema.safeParse(JSON.parse(res.text ?? "{}"));
+    const parsed = resultSchema.safeParse(parseJsonLoose(res.text));
     if (!parsed.success) throw new ApiError(502, "AI_MALFORMED", "The AI returned invalid recommendations.");
     const bySlug = new Map(pool.map((p) => [p.slug, p]));
     const result: RecommendationResult = {
@@ -101,12 +90,12 @@ export const POST = handler(async (req: Request) => {
           : { ...r, destinationSlug: null, external: true, mapsUrl: mapsQueryUrl(`${r.name}, Sri Lanka`) };
       }),
     };
-    await logAiUsage({ userId: user?.id, clientKey: key, feature: "RECOMMENDATIONS", usage: res.usageMetadata, success: true, startedAt });
+    await logAiUsage({ userId: user?.id, clientKey: key, feature: "RECOMMENDATIONS", model: res.model, usage: res.usage, success: true, startedAt });
     // 7: client renders cards with map links.
     return json(result);
   } catch (err) {
     const apiErr = toAiError(err);
-    await logAiUsage({ userId: user?.id, clientKey: key, feature: "RECOMMENDATIONS", success: false, errorCode: apiErr.code, startedAt });
+    await logAiUsage({ userId: user?.id, clientKey: key, feature: "RECOMMENDATIONS", model: modelLabel(cfg), success: false, errorCode: apiErr.code, startedAt });
     throw apiErr;
   }
 });

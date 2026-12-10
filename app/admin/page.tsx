@@ -2,13 +2,16 @@ import Link from "next/link";
 import { Activity, Bot, Heart, MapPin, MessageCircle, Route, ShieldAlert, Star, Users } from "lucide-react";
 import { requireAdminPage } from "@/lib/auth/guards";
 import { getAdminStats } from "@/lib/admin-stats";
-import { isAiConfigured, GEMINI_MODEL } from "@/lib/ai/gemini";
+import { getAiConfig, isConfigUsable } from "@/lib/ai/settings";
+import { PROVIDER_META } from "@/lib/ai/providers";
 import { StatCard } from "@/components/admin/stat-card";
 import { Badge } from "@/components/ui/badge";
 
 export default async function AdminOverview() {
   await requireAdminPage();
   const s = await getAdminStats();
+  const ai = await getAiConfig();
+  const aiOk = isConfigUsable(ai);
   const maxReq = Math.max(1, ...s.topItineraryRequests.map((r) => r.count));
   return (
     <div className="space-y-8">
@@ -18,7 +21,7 @@ export default async function AdminOverview() {
           <p className="mt-1 text-sm text-navy/60">Content, AI usage and engagement at a glance.</p>
         </div>
         <div className="flex gap-2">
-          <Badge variant={isAiConfigured() ? "success" : "warning"}><Bot /> Gemini: {isAiConfigured() ? GEMINI_MODEL : "not configured"}</Badge>
+          <Link href="/admin/ai-settings"><Badge variant={aiOk ? "success" : "warning"}><Bot /> {PROVIDER_META[ai.provider].label}: {aiOk ? ai.model : "not configured"}</Badge></Link>
           <Badge variant={process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ? "success" : "warning"}><MapPin /> Maps: {process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ? "on" : "links only"}</Badge>
         </div>
       </div>

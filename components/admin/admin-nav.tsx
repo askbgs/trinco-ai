@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Activity, FolderTree, LayoutDashboard, MapPin, MessageSquareHeart, Users } from "lucide-react";
+import { Activity, Bot, FolderTree, LayoutDashboard, MapPin, MessageSquareHeart, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const links = [
@@ -11,6 +11,7 @@ const links = [
   { href: "/admin/categories", label: "Categories", icon: FolderTree },
   { href: "/admin/users", label: "Users", icon: Users },
   { href: "/admin/feedback", label: "Feedback", icon: MessageSquareHeart },
+  { href: "/admin/ai-settings", label: "AI model settings", icon: Bot },
   { href: "/admin/ai-usage", label: "AI usage & analytics", icon: Activity },
 ];
 

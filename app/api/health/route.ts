@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { isAiConfigured } from "@/lib/ai/gemini";
+import { isAiConfigured } from "@/lib/ai/settings";
 
 export const dynamic = "force-dynamic";
 
@@ -16,7 +16,7 @@ export async function GET() {
     {
       status: ok ? "ok" : "degraded",
       database,
-      ai: isAiConfigured() ? "configured" : "not_configured",
+      ai: (await isAiConfigured().catch(() => false)) ? "configured" : "not_configured",
       maps: process.env.NEXT_PUBLIC_GOOGLE_MAPS_API_KEY ? "configured" : "not_configured",
       latencyMs: Date.now() - started,
     },

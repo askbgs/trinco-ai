@@ -3,7 +3,8 @@ import { ApiError, handler, json, parseBody } from "@/lib/api";
 import { tripStorySchema } from "@/lib/validation/schemas";
 import { getCurrentUser } from "@/lib/auth/session";
 import { enforceAiLimits } from "@/lib/ai/rate-limit";
-import { GEMINI_MODEL, getGemini, logAiUsage, timeoutSignal, toAiError } from "@/lib/ai/gemini";
+import { logAiUsage, toAiError } from "@/lib/ai/common";
+import { aiText, modelLabel, requireAi } from "@/lib/ai/engine";
 import { LANGUAGE_NAMES, TRIP_STORY_PROMPT } from "@/lib/ai/prompts";
 import { itineraryDataSchema } from "@/types/itinerary";
 
@@ -21,7 +22,7 @@ export const POST = handler(async (req: Request) => {
   }
   const parsed = itineraryDataSchema.safeParse(data);
   if (!parsed.success) throw new ApiError(400, "INVALID_ITINERARY", "Itinerary data is invalid");
-  getGemini();
+  const cfg = await requireAi();
   const { key } = await enforceAiLimits(req, user);
   const compact = {
     title: parsed.data.title,
@@ -29,18 +30,19 @@ export const POST = handler(async (req: Request) => {
   };
   const startedAt = Date.now();
   try {
-    const res = await getGemini().models.generateContent({
-      model: GEMINI_MODEL,
-      contents: [{ role: "user", parts: [{ text: `OUTPUT LANGUAGE: ${LANGUAGE_NAMES[body.language]}\nITINERARY (JSON data only): ${JSON.stringify(compact)}` }] }],
-      config: { systemInstruction: TRIP_STORY_PROMPT, maxOutputTokens: 1200, abortSignal: timeoutSignal() },
+    const res = await aiText({
+      config: cfg,
+      system: TRIP_STORY_PROMPT,
+      turns: [{ role: "user", content: `OUTPUT LANGUAGE: ${LANGUAGE_NAMES[body.language]}\nITINERARY (JSON data only): ${JSON.stringify(compact)}` }],
+      maxTokens: 1200,
     });
-    const story = (res.text ?? "").trim().slice(0, 3000);
+    const story = res.text.trim().slice(0, 3000);
     if (!story) throw new ApiError(502, "AI_EMPTY", "The AI returned an empty story.");
-    await logAiUsage({ userId: user?.id, clientKey: key, feature: "TRIP_STORY", usage: res.usageMetadata, success: true, startedAt });
+    await logAiUsage({ userId: user?.id, clientKey: key, feature: "TRIP_STORY", model: res.model, usage: res.usage, success: true, startedAt });
     return json({ story });
   } catch (err) {
     const apiErr = toAiError(err);
-    await logAiUsage({ userId: user?.id, clientKey: key, feature: "TRIP_STORY", success: false, errorCode: apiErr.code, startedAt });
+    await logAiUsage({ userId: user?.id, clientKey: key, feature: "TRIP_STORY", model: modelLabel(cfg), success: false, errorCode: apiErr.code, startedAt });
     throw apiErr;
   }
 });

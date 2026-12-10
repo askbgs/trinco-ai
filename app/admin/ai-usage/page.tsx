@@ -1,7 +1,8 @@
 import { db } from "@/lib/db";
 import { requireAdminPage } from "@/lib/auth/guards";
 import { limits } from "@/lib/ai/rate-limit";
-import { GEMINI_MODEL } from "@/lib/ai/gemini";
+import { getAiConfig } from "@/lib/ai/settings";
+import { PROVIDER_META } from "@/lib/ai/providers";
 import { Badge } from "@/components/ui/badge";
 
 function daysAgo(n: number) {
@@ -11,6 +12,7 @@ function daysAgo(n: number) {
 export default async function AdminAiUsage() {
   await requireAdminPage();
   const since7 = daysAgo(7);
+  const ai = await getAiConfig();
   const [byFeature, recent, events, daily] = await Promise.all([
     db.aiUsageLog.groupBy({ by: ["feature", "success"], _count: { _all: true }, _sum: { inputTokens: true, outputTokens: true }, _avg: { latencyMs: true } }),
     db.aiUsageLog.findMany({ orderBy: { createdAt: "desc" }, take: 50, select: { id: true, feature: true, model: true, success: true, errorCode: true, inputTokens: true, outputTokens: true, latencyMs: true, createdAt: true, clientKey: true } }),
@@ -23,7 +25,7 @@ export default async function AdminAiUsage() {
     <div className="space-y-8">
       <div>
         <h1 className="font-display text-3xl font-semibold">AI usage & analytics</h1>
-        <p className="mt-1 text-sm text-navy/60">Model <code className="rounded bg-navy/5 px-1">{GEMINI_MODEL}</code> · limits: {limits.perMinute()}/min burst, {limits.guestDaily()}/day guests, {limits.userDaily()}/day users.</p>
+        <p className="mt-1 text-sm text-navy/60">Active: {PROVIDER_META[ai.provider].label} · <code className="rounded bg-navy/5 px-1">{ai.model || "—"}</code> · limits: {limits.perMinute()}/min burst, {limits.guestDaily()}/day guests, {limits.userDaily()}/day users.</p>
       </div>
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {features.map((f) => {

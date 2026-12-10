@@ -3,12 +3,12 @@ import { ApiError, handler, parseBody } from "@/lib/api";
 import { chatRequestSchema } from "@/lib/validation/schemas";
 import { getCurrentUser } from "@/lib/auth/session";
 import { enforceAiLimits } from "@/lib/ai/rate-limit";
-import { GEMINI_MODEL, getGemini, logAiUsage, timeoutSignal, toAiError } from "@/lib/ai/gemini";
+import { logAiUsage, toAiError, type AiUsage } from "@/lib/ai/common";
+import { aiStream, modelLabel, requireAi, type ChatTurn, type StreamChunk } from "@/lib/ai/engine";
 import { ASSISTANT_SYSTEM_PROMPT, chatContextBlock } from "@/lib/ai/prompts";
 import { destinationContextForAI } from "@/lib/destinations";
 import { detectLanguage } from "@/lib/ai/language";
 import { logger } from "@/lib/logger";
-import type { GenerateContentResponseUsageMetadata } from "@google/genai";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -16,7 +16,7 @@ export const maxDuration = 60;
 export const POST = handler(async (req: Request) => {
   const user = await getCurrentUser();
   const body = await parseBody(req, chatRequestSchema, 40_000);
-  getGemini(); // fail fast with 503 if not configured
+  const cfg = await requireAi(); // fail fast with 503 if not configured
   const { key } = await enforceAiLimits(req, user);
 
   // Build trusted history: from the DB for signed-in users, from the client (bounded) for guests.
@@ -43,24 +43,21 @@ export const POST = handler(async (req: Request) => {
   }
 
   const context = await destinationContextForAI({ limit: 40 });
-  const contents = [
-    { role: "user", parts: [{ text: chatContextBlock(context, body.language, body.itineraryContext) }] },
-    { role: "model", parts: [{ text: "Understood. I will use the database as my primary source and follow all rules." }] },
-    ...history.map((m) => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content.slice(0, 6000) }] })),
-    { role: "user", parts: [{ text: body.message }] },
+  const turns: ChatTurn[] = [
+    { role: "user", content: chatContextBlock(context, body.language, body.itineraryContext) },
+    { role: "assistant", content: "Understood. I will use the database as my primary source and follow all rules." },
+    ...history.map((m) => ({ role: m.role, content: m.content.slice(0, 6000) })),
+    { role: "user", content: body.message },
   ];
 
   const startedAt = Date.now();
-  let stream: AsyncGenerator<{ text?: string; usageMetadata?: GenerateContentResponseUsageMetadata }>;
+  let stream: AsyncGenerator<StreamChunk>;
+  const model = modelLabel(cfg);
   try {
-    stream = await getGemini().models.generateContentStream({
-      model: GEMINI_MODEL,
-      contents,
-      config: { systemInstruction: ASSISTANT_SYSTEM_PROMPT, maxOutputTokens: 2048, abortSignal: timeoutSignal() },
-    });
+    ({ stream } = await aiStream({ config: cfg, system: ASSISTANT_SYSTEM_PROMPT, turns, maxTokens: 2048 }));
   } catch (err) {
     const apiErr = toAiError(err);
-    await logAiUsage({ userId: user?.id, clientKey: key, feature: "CHAT", success: false, errorCode: apiErr.code, startedAt });
+    await logAiUsage({ userId: user?.id, clientKey: key, feature: "CHAT", model, success: false, errorCode: apiErr.code, startedAt });
     throw apiErr;
   }
 
@@ -68,11 +65,11 @@ export const POST = handler(async (req: Request) => {
   const readable = new ReadableStream<Uint8Array>({
     async start(controller) {
       let full = "";
-      let usage: GenerateContentResponseUsageMetadata | undefined;
+      let usage: AiUsage | undefined;
       let errorCode: string | undefined;
       try {
         for await (const chunk of stream) {
-          if (chunk.usageMetadata) usage = chunk.usageMetadata;
+          if (chunk.usage) usage = chunk.usage;
           const text = chunk.text;
           if (text) {
             full += text;
@@ -93,7 +90,7 @@ export const POST = handler(async (req: Request) => {
           await db.message.create({ data: { conversationId, role: "assistant", content: full } }).catch((e) => logger.warn("save message failed", { e: String(e) }));
           await db.conversation.update({ where: { id: conversationId }, data: { updatedAt: new Date() } }).catch(() => undefined);
         }
-        await logAiUsage({ userId: user?.id, clientKey: key, feature: "CHAT", usage, success: !errorCode, errorCode, startedAt, meta: { lang: detected } });
+        await logAiUsage({ userId: user?.id, clientKey: key, feature: "CHAT", model, usage, success: !errorCode, errorCode, startedAt, meta: { lang: detected } });
       }
     },
   });

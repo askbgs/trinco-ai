@@ -16,6 +16,7 @@ An AI-powered, trilingual (English · தமிழ் · සිංහල) touris
 | Accounts | Email/password auth (bcrypt + signed httpOnly JWT cookie), guest mode, saved trips, favorites, preferred language |
 | Quiz `/quiz` | Curated multilingual quiz with best-score tracking |
 | Event mode `/event` | QR code to the app, demo shortcuts, sample itineraries, event feedback form, anonymous usage counters (DNT/GPC respected) |
+| AI model settings `/admin/ai-settings` | Switch the AI provider (Google Gemini, OpenAI, OpenRouter, or any OpenAI-compatible API such as Groq, DeepSeek or Ollama). Picking a provider loads its live model list (with context size, price and JSON support where available). Search the list or type a model ID, test chat and structured-JSON output, then save. All AI features switch within 30 seconds |
 | Admin `/admin` | Metrics dashboard, destination CRUD (images, gallery, tags, translations, featured, verification status), categories, users & roles, feedback, AI usage / token / latency monitoring, itinerary analytics |
 
 ### Data integrity rules
@@ -57,6 +58,18 @@ Useful scripts: `npm run typecheck`, `npm run lint`, `npm run build`, `npm run d
 - Production runs `prisma migrate deploy` automatically before each Railway deploy (`npm run predeploy`).
 - The seed is idempotent. It creates missing rows only and never overwrites admin edits to destinations.
 
+## Switching AI provider / model
+1. Sign in as admin → **Admin → AI model settings**.
+2. Pick a provider. Its models load automatically if a key is available. Otherwise paste an API key and click **Load models**. OpenRouter lists models without a key.
+3. Select a model (or type its ID), click **Test connection**, then **Save & activate**.
+
+Notes:
+- API keys entered here are stored AES-256-GCM-encrypted in the `AiProviderCredential` table. They are never returned to the browser; only the last 4 characters are shown. If you change `AUTH_SECRET`, saved keys can't be decrypted, so re-enter them (or set `AI_SETTINGS_SECRET` separately).
+- If no key is saved, the provider's environment variable (`GEMINI_API_KEY`, `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `OPENAI_COMPATIBLE_API_KEY`) is used.
+- A provider can't be activated without a key, so AI can't be switched off by accident.
+- The trip planner needs structured JSON. The test shows whether a model supports it. Unsupported models fall back to prompt-only JSON, which is less reliable.
+- Usage logs record `provider:model` for every request (Admin → AI usage).
+
 ## Environment variables
 See `.env.example`. Key ones:
 
@@ -64,8 +77,8 @@ See `.env.example`. Key ones:
 |---|---|---|
 | `DATABASE_URL` | ✅ | PostgreSQL connection string |
 | `AUTH_SECRET` | ✅ | 32+ random characters (`openssl rand -base64 48`) |
-| `GEMINI_API_KEY` | for AI | Server-only. Without it, AI features show a friendly "not configured" message and everything else works |
-| `GEMINI_MODEL` | optional | Defaults to `gemini-3.8-flash` |
+| `GEMINI_API_KEY` / `OPENAI_API_KEY` / `OPENROUTER_API_KEY` | for AI | Server-only fallbacks. Keys can instead be saved (encrypted) in Admin → AI model settings. Without any key, AI features show a friendly "not configured" message and everything else works |
+| `AI_PROVIDER` / `AI_MODEL` | optional | Default provider/model before an admin saves settings (defaults: `GEMINI` / `gemini-3.8-flash`) |
 | `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` | optional | Browser key restricted by HTTP referrer. Enable **Maps JavaScript API** and **Directions API**. Without it, maps fall back to coordinate cards and Google Maps links |
 | `NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID` | optional | Map ID for Advanced Markers (defaults to `DEMO_MAP_ID`) |
 | `GOOGLE_MAPS_API_KEY` | optional | Reserved for server-side Places/Directions calls |
@@ -105,7 +118,8 @@ See `.env.example`. Key ones:
 |---|---|
 | `AUTH_SECRET must be set…` | Set a 32+ character `AUTH_SECRET` |
 | `/api/health` shows `database: error` | Check `DATABASE_URL`. On Railway, use the variable reference to the Postgres service |
-| AI says "not configured" | Set `GEMINI_API_KEY` and redeploy |
+| AI says "not configured" | Open Admin → AI model settings, add a key for the chosen provider and save (or set the env var and redeploy) |
+| "The selected AI model is unavailable" | The model was retired or renamed. Pick another model in Admin → AI model settings |
 | AI returns 502 "invalid itinerary" | The model returned malformed JSON twice. Retry, or set `GEMINI_MODEL` to another current Flash model |
 | Map shows "API key not configured" | Set `NEXT_PUBLIC_GOOGLE_MAPS_API_KEY` (and Map ID), enable the APIs, add your domain to the key's referrers, then redeploy |
 | Route lines don't draw | Enable **Directions API** for the key. The "Show route" Google Maps link always works |

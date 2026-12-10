@@ -3,7 +3,7 @@ import { getTranslator } from "@/lib/i18n/server";
 import { getCurrentUser } from "@/lib/auth/session";
 import { listCategories, listDestinations } from "@/lib/destinations";
 import { getFavoriteIds } from "@/lib/favorites";
-import { isAiConfigured } from "@/lib/ai/gemini";
+import { isAiConfigured } from "@/lib/ai/settings";
 import { DestinationExplorer } from "@/components/destinations/destination-explorer";
 
 export const dynamic = "force-dynamic";
@@ -32,7 +32,7 @@ export default async function DestinationsPage({ searchParams }: { searchParams:
           categories={categories.filter((c) => c.count > 0)}
           favoriteIds={[...favs]}
           signedIn={Boolean(user)}
-          aiConfigured={isAiConfigured()}
+          aiConfigured={await isAiConfigured().catch(() => false)}
           initial={{
             q: sp.q ?? "",
             category: sp.category ?? "",

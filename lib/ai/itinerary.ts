@@ -4,9 +4,9 @@ import { destinationContextForAI, PUBLIC_STATUSES } from "@/lib/destinations";
 import { mapsQueryUrl, mapsSearchUrl } from "@/lib/maps/links";
 import { dayCount, itineraryDataSchema, type ItineraryData, type TripPreferences } from "@/types/itinerary";
 import { ApiError } from "@/lib/api";
-import { GEMINI_MODEL, getGemini, timeoutSignal } from "./gemini";
+import { aiJson, parseJsonLoose } from "./engine";
+import type { AiUsage } from "./common";
 import { ITINERARY_RESPONSE_SCHEMA, ITINERARY_SYSTEM_PROMPT, LANGUAGE_NAMES } from "./prompts";
-import type { GenerateContentResponseUsageMetadata } from "@google/genai";
 
 /** Converts the OpenAPI-style `nullable` flags into standard JSON Schema for `responseJsonSchema`. */
 export function toJsonSchema(node: unknown): unknown {
@@ -134,8 +134,7 @@ export async function getDestinationsForValidation(): Promise<DbDest[]> {
   });
 }
 
-export async function generateItinerary(prefs: TripPreferences): Promise<{ data: ItineraryData; usage?: GenerateContentResponseUsageMetadata; attempts: number }> {
-  const ai = getGemini();
+export async function generateItinerary(prefs: TripPreferences): Promise<{ data: ItineraryData; usage?: AiUsage; attempts: number; model: string }> {
   const region = /trinco|nilaveli|uppuveli|kanniya/i.test(prefs.destination) ? "Trincomalee" : undefined;
   const context = await destinationContextForAI({ region, interests: prefs.interests, limit: 40 });
   const fallbackContext = region ? context : await destinationContextForAI({ interests: prefs.interests, limit: 40 });
@@ -144,24 +143,19 @@ export async function generateItinerary(prefs: TripPreferences): Promise<{ data:
   const expectedDays = dayCount(prefs);
 
   let lastError: unknown;
-  let usage: GenerateContentResponseUsageMetadata | undefined;
+  let usage: AiUsage | undefined;
   for (let attempt = 1; attempt <= 2; attempt++) {
-    const res = await ai.models.generateContent({
-      model: GEMINI_MODEL,
-      contents: [{ role: "user", parts: [{ text: attempt === 1 ? prompt : `${prompt}\n\nYour previous answer was invalid JSON for the schema. Return ONLY valid JSON that matches the schema exactly.` }] }],
-      config: {
-        systemInstruction: ITINERARY_SYSTEM_PROMPT,
-        responseMimeType: "application/json",
-        responseJsonSchema: toJsonSchema(ITINERARY_RESPONSE_SCHEMA),
-        maxOutputTokens: 8192,
-        abortSignal: timeoutSignal(),
-      },
+    const res = await aiJson({
+      system: ITINERARY_SYSTEM_PROMPT,
+      prompt: attempt === 1 ? prompt : `${prompt}\n\nYour previous answer was invalid JSON for the schema. Return ONLY valid JSON that matches the schema exactly.`,
+      schema: toJsonSchema(ITINERARY_RESPONSE_SCHEMA),
+      schemaName: "itinerary",
+      maxTokens: 8192,
     });
-    usage = res.usageMetadata;
+    usage = res.usage;
     try {
-      const text = res.text ?? "";
-      const json = JSON.parse(text.replace(/^```(?:json)?\s*|\s*```$/g, ""));
-      return { data: normalizeItinerary(json, dests, expectedDays, prefs.startDate || undefined), usage, attempts: attempt };
+      const json = parseJsonLoose(res.text);
+      return { data: normalizeItinerary(json, dests, expectedDays, prefs.startDate || undefined), usage, attempts: attempt, model: res.model };
     } catch (err) {
       lastError = err;
     }

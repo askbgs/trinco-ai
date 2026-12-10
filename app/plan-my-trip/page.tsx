@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 import { getTranslator } from "@/lib/i18n/server";
 import { getCurrentUser } from "@/lib/auth/session";
-import { isAiConfigured } from "@/lib/ai/gemini";
+import { isAiConfigured } from "@/lib/ai/settings";
 import { destinationOptions } from "@/lib/itinerary-page";
 import { TripPlanner } from "@/components/itinerary/trip-planner";
 
@@ -27,7 +27,7 @@ export default async function PlanPage() {
       </section>
       <div className="container-page -mt-20">
         <Suspense>
-          <TripPlanner destinations={destinations} signedIn={Boolean(user)} aiConfigured={isAiConfigured()} />
+          <TripPlanner destinations={destinations} signedIn={Boolean(user)} aiConfigured={await isAiConfigured().catch(() => false)} />
         </Suspense>
       </div>
     </div>

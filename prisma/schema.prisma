@@ -223,3 +223,30 @@ model AnalyticsEvent {
 
   @@index([type, createdAt])
 }
+
+enum AiProvider {
+  GEMINI
+  OPENAI
+  OPENROUTER
+  OPENAI_COMPATIBLE
+}
+
+/// Singleton row (id = "default") holding the admin-selected AI provider and model.
+model AiSettings {
+  id          String     @id @default("default")
+  provider    AiProvider @default(GEMINI)
+  model       String
+  updatedById String?
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime   @updatedAt
+}
+
+/// Per-provider credentials saved from the admin panel. Keys are AES-256-GCM encrypted;
+/// when absent, the provider's environment variable is used instead.
+model AiProviderCredential {
+  provider        AiProvider @id
+  apiKeyEncrypted String?
+  apiKeyLast4     String?
+  baseUrl         String?
+  updatedAt       DateTime   @updatedAt
+}
